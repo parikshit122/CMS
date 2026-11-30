@@ -79,6 +79,18 @@ describe("authValidation — social auth error messages & role redirects", () =>
     );
   });
 
+  it("distinguishes missing backend API route 404 from unregistered user 404", () => {
+    const routeErr = {
+      response: {
+        status: 404,
+        data: { message: "Route POST /auth/social-login not found" },
+      },
+    };
+    expect(getSocialAuthErrorMessage(routeErr, "google", "user@gmail.com")).toMatch(
+      /ends with \/api/i
+    );
+  });
+
   it("maps roles to expected dashboard routes", () => {
     expect(getRoleRedirect("admin")).toBe("/admin");
     expect(getRoleRedirect("staff")).toBe("/staff");

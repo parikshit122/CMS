@@ -157,8 +157,13 @@ export const getSocialAuthErrorMessage = (err, providerName = "google", attempte
   const status = err?.response?.status;
   const serverMessage = err?.response?.data?.message;
 
-  if (status === 404 && attemptedEmail) {
-    return `${attemptedEmail} is not registered. Please register first.`;
+  if (status === 404) {
+    if (typeof serverMessage === "string" && /route\s+\w+\s+\/.*not found/i.test(serverMessage)) {
+      return "Authentication endpoint not found. Make sure your backend API URL ends with /api.";
+    }
+    if (attemptedEmail) {
+      return `${attemptedEmail} is not registered. Please register first.`;
+    }
   }
 
   return serverMessage || "Social login failed. Please try again.";

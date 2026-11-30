@@ -43,9 +43,13 @@
 
 .sc-page__inner {
   width: 100%;
-  max-width: 960px;
+  max-width: min(1280px, 100%);
   margin: 0 auto;
-  padding: 40px 48px 64px;
+  padding: clamp(20px, 3vw, 40px) clamp(16px, 3vw, 36px) 64px;
+}
+
+.spatial-main-viewport .sc-page__inner {
+  padding-inline: 0;
 }
 
 .sc-page__header {

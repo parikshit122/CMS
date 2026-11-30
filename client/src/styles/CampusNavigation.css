@@ -5,10 +5,15 @@
 
 .cn-page {
   width: 100%;
-  max-width: 1320px;
+  max-width: min(1760px, 100%);
   margin: 0 auto;
-  padding: 28px 20px 132px;
+  padding: 28px clamp(16px, 3vw, 48px) 132px;
   color: var(--av-ink, #f8fafc);
+}
+
+.spatial-main-viewport .cn-page {
+  max-width: 100%;
+  padding: 8px 0 40px;
 }
 
 .cn-header {
@@ -78,8 +83,8 @@
 /* Split Workspace: Control Rail + Interactive Map Canvas */
 .cn-workspace {
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 24px);
   align-items: start;
 }
 

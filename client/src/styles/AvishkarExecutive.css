@@ -7,6 +7,8 @@
   --av-font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --av-font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --av-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --av-container-max: 1680px;
+  --av-gutter: clamp(16px, 3vw, 48px);
 
   --av-bg: #0b0f17;
   --av-surface: #121826;
@@ -176,10 +178,11 @@ h1, h2, h3, h4, .av-display {
 }
 
 .av-topbar__inner {
-  max-width: 1280px;
+  width: 100%;
+  max-width: var(--av-container-max);
   height: 100%;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--av-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -265,9 +268,10 @@ h1, h2, h3, h4, .av-display {
 }
 
 .av-mobile-drawer__inner {
-  max-width: 1280px;
+  width: 100%;
+  max-width: var(--av-container-max);
   margin: 0 auto;
-  padding: 12px 16px 16px;
+  padding: 12px var(--av-gutter) 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -304,20 +308,27 @@ h1, h2, h3, h4, .av-display {
 }
 
 .av-container {
-  max-width: 1280px;
+  width: 100%;
+  max-width: var(--av-container-max);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--av-gutter);
+}
+
+/* Avoid double side padding / narrow nested caps inside full-width dashboards */
+.spatial-main-viewport .av-container {
+  max-width: 100%;
+  padding-inline: 0;
 }
 
 .av-hero {
-  padding: 64px 0 48px;
+  padding: clamp(44px, 5vw, 76px) 0 clamp(36px, 4vw, 56px);
   border-bottom: 1px solid var(--av-border);
 }
 
 .av-hero__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  gap: clamp(28px, 3.5vw, 56px);
   align-items: center;
 }
 

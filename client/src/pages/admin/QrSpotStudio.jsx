@@ -164,7 +164,7 @@ export default function QrSpotStudio() {
   };
 
   return (
-    <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "8px 0 128px" }}>
+    <div style={{ width: "100%", maxWidth: "100%", margin: "0 auto", padding: "8px 0 128px" }}>
       <div className="av-section__head" style={{ marginBottom: "24px" }}>
         <div>
           <p className="av-kicker">Cyber-Physical Campus Intake</p>

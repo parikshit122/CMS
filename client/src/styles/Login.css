@@ -47,7 +47,7 @@
 
 .logincontainer {
   position: relative;
-  width: 850px;
+  width: min(960px, calc(100vw - 32px));
   height: 560px;
   max-height: 90vh;
   background: var(--surface-card, #1e1e2e);

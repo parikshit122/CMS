@@ -65,5 +65,51 @@ export const MAX_PAGE_SIZE     = 100;
 export const MAX_FILE_SIZE_MB  = 5;
 export const MAX_FILE_SIZE     = MAX_FILE_SIZE_MB * 1024 * 1024;
 
+// ── API & Socket base URL resolution ──────────────────────
+const DEPRECATED_RENDER_HOST = "cms-yoaa.onrender.com";
+const ACTIVE_RENDER_ORIGIN = "https://cms-isij.onrender.com";
+
+export function resolveApiBaseUrl(
+  rawEnvUrl = import.meta.env.VITE_API_URL,
+  hostname = typeof window !== "undefined" ? window.location.hostname : "",
+) {
+  let configured = String(rawEnvUrl || "").trim().replace(/\/+$/, "");
+  if (configured) {
+    if (configured.includes(DEPRECATED_RENDER_HOST)) {
+      configured = configured.replace(DEPRECATED_RENDER_HOST, "cms-isij.onrender.com");
+    }
+    if (/^https?:\/\//i.test(configured) && !/\/api$/i.test(configured)) {
+      return `${configured}/api`;
+    }
+    return configured;
+  }
+
+  if (hostname && hostname.toLowerCase().endsWith(".vercel.app")) {
+    return `${ACTIVE_RENDER_ORIGIN}/api`;
+  }
+
+  return "/api";
+}
+
+export function resolveSocketBaseUrl(
+  rawEnvUrl = import.meta.env.VITE_API_URL,
+  locationOrigin = typeof window !== "undefined" ? window.location.origin : "",
+  hostname = typeof window !== "undefined" ? window.location.hostname : "",
+) {
+  const configured = String(rawEnvUrl || "").trim().replace(/\/+$/, "");
+  if (configured) {
+    const normalized = configured.includes(DEPRECATED_RENDER_HOST)
+      ? configured.replace(DEPRECATED_RENDER_HOST, "cms-isij.onrender.com")
+      : configured;
+    return normalized.replace(/\/api$/i, "");
+  }
+
+  if (hostname && hostname.toLowerCase().endsWith(".vercel.app")) {
+    return ACTIVE_RENDER_ORIGIN;
+  }
+
+  return locationOrigin || "http://localhost:3000";
+}
+
 // ── API base URL ──────────────────────────────────────────
-export const API_URL = import.meta.env.VITE_API_URL || "/api";
+export const API_URL = resolveApiBaseUrl();

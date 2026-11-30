@@ -3,15 +3,16 @@
   background-color: var(--av-surface, var(--surface-color));
   color: var(--av-ink, var(--text-color));
   border-top: 1px solid var(--av-border, rgba(148, 163, 184, 0.16));
-  padding: 52px 24px 32px;
+  padding: 52px var(--av-gutter, clamp(16px, 3vw, 48px)) 32px;
 }
 
 .footer-container {
-  max-width: 1280px;
+  width: 100%;
+  max-width: var(--av-container-max, 1680px);
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 48px;
+  gap: clamp(28px, 3.5vw, 56px);
   align-items: start;
 }
 

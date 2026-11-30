@@ -1,8 +1,7 @@
 import { io } from "socket.io-client";
+import { resolveSocketBaseUrl } from "../utils/constants";
 
-const SOCKET_URL =
-  import.meta.env.VITE_API_URL?.replace("/api", "") ||
-  (typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+const SOCKET_URL = resolveSocketBaseUrl();
 
 let socket = null;
 

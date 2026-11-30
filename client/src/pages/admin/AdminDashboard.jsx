@@ -142,7 +142,7 @@ const AdminDashboard = () => {
   );
 
   return (
-    <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "8px 0 128px" }}>
+    <div style={{ width: "100%", maxWidth: "100%", margin: "0 auto", padding: "8px 0 128px" }}>
       {/* ── Executive Header & Primary Action Bar ── */}
       <div className="av-section__head" style={{ marginBottom: "20px" }}>
         <div>

@@ -1,6 +1,7 @@
 .settings-page {
-  padding: 24px;
-  max-width: 1400px;
+  width: 100%;
+  padding: 8px 0 32px;
+  max-width: 100%;
   margin: 0 auto;
 }
 

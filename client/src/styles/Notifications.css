@@ -1,5 +1,6 @@
 .notif-page {
-  max-width: 900px;
+  width: 100%;
+  max-width: min(1280px, 100%);
   margin: 0 auto;
 }
 

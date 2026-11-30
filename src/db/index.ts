@@ -54,7 +54,11 @@ export function buildPoolConfig(
 
   const sqlHost = env.SQL_HOST?.trim();
   if (sqlHost) {
+    const isUnixSocket = sqlHost.startsWith("/");
+    const isLoopback =
+      sqlHost === "localhost" || sqlHost === "127.0.0.1" || sqlHost === "::1";
     const port = env.SQL_PORT ? Number(env.SQL_PORT) : undefined;
+    const useSsl = !isUnixSocket && !isLoopback && env.SQL_SSL === "true";
     return {
       ...base,
       host: sqlHost,
@@ -62,36 +66,39 @@ export function buildPoolConfig(
       user: env.SQL_USER,
       password: env.SQL_PASSWORD,
       database: env.SQL_DB_NAME,
-      ...(env.SQL_SSL === "true" ? { ssl: { rejectUnauthorized: false } } : {}),
+      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     };
   }
 
   const databaseUrl = env.DATABASE_URL?.trim();
   if (databaseUrl) {
-    let isLocalOrInternal = false;
+    let isUnixSocket = /[?&]host=(?:\/|%2f)/i.test(databaseUrl);
+    let isLocalOrInternal = isUnixSocket;
     let sslMode = "";
     try {
       const parsed = new URL(databaseUrl);
       const host = parsed.hostname.toLowerCase();
       const socketHost = parsed.searchParams.get("host") || "";
+      isUnixSocket = isUnixSocket || !host || socketHost.startsWith("/");
       isLocalOrInternal =
-        !host ||
+        isUnixSocket ||
         host === "localhost" ||
         host === "127.0.0.1" ||
-        !host.includes(".") ||
-        socketHost.startsWith("/");
+        host === "::1" ||
+        !host.includes(".");
       sslMode = (parsed.searchParams.get("sslmode") || "").toLowerCase();
     } catch {
-      // Keep safe defaults for non-standard connection strings
+      // Keep safe defaults for non-standard connection strings (e.g., postgresql://u:p@/db?host=/cloudsql/...)
     }
 
     const sslExplicitlyRequired =
-      env.SQL_SSL === "true" ||
-      sslMode === "require" ||
-      sslMode === "verify-ca" ||
-      sslMode === "verify-full";
+      !isUnixSocket &&
+      (env.SQL_SSL === "true" ||
+        sslMode === "require" ||
+        sslMode === "verify-ca" ||
+        sslMode === "verify-full");
     const sslExplicitlyDisabled =
-      env.SQL_SSL === "false" || sslMode === "disable";
+      isUnixSocket || env.SQL_SSL === "false" || sslMode === "disable";
 
     const useSsl =
       sslExplicitlyRequired ||
