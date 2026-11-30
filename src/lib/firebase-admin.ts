@@ -6,9 +6,12 @@ const firebaseConfig = JSON.parse(
   readFileSync(new URL("../../firebase-applet-config.json", import.meta.url), "utf8")
 ) as { projectId?: string };
 
+const projectId =
+  process.env.FIREBASE_PROJECT_ID?.trim() || firebaseConfig.projectId;
+
 if (!getApps().length) {
   initializeApp({
-    projectId: firebaseConfig.projectId,
+    projectId,
   });
 }
 
