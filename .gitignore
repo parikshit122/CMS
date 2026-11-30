@@ -1,4 +1,4 @@
-﻿# ─────────────────────────────────────────
+# ─────────────────────────────────────────
 # DEPENDENCIES
 # ─────────────────────────────────────────
 node_modules/
@@ -55,6 +55,7 @@ firebase-debug.log
 firebase-debug.*.log
 .firebase/
 serviceAccountKey.json
+firebase-service-account.json
 firebase-adminsdk-*.json
 google-services.json
 GoogleService-Info.plist

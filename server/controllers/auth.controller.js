@@ -366,7 +366,7 @@ const socialLogin = async (req, res) => {
 
     if (!email && uid) {
       try {
-        const userRecord = await admin.getUser(uid);
+        const userRecord = await admin.getUser(uid, decoded.aud);
         email =
           (typeof userRecord.email === "string" && userRecord.email.trim()) ||
           userRecord.providerData
@@ -380,7 +380,11 @@ const socialLogin = async (req, res) => {
         if (!name && userRecord.displayName) name = userRecord.displayName;
         if (!picture && userRecord.photoURL) picture = userRecord.photoURL;
       } catch (err) {
-        console.error("[SocialLogin] Error fetching user record:", err.message);
+        if (err.code === "auth/missing-admin-credentials") {
+          console.warn("[SocialLogin] Admin user lookup skipped:", err.message);
+        } else {
+          console.error("[SocialLogin] Error fetching user record:", err.message);
+        }
       }
     }
 

@@ -4,6 +4,11 @@ import {
   resolveAllowedFirebaseProjectIds,
   extractUnverifiedJwtAudience,
   selectAllowlistedProjectId,
+  parseServiceAccountObject,
+  parseServiceAccountJsonString,
+  loadServiceAccountFromEnv,
+  canUseMetadataCredentials,
+  RENDER_DEFAULT_SECRET_FILE_PATH,
 } from "./firebase-admin.ts";
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
@@ -11,6 +16,13 @@ function makeFakeJwt(payload: Record<string, unknown>): string {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${header}.${body}.signature`;
 }
+
+const SAMPLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+  type: "service_account",
+  project_id: "complaint-management-sys-657a3",
+  client_email: "firebase-adminsdk@complaint-management-sys-657a3.iam.gserviceaccount.com",
+  private_key: "-----BEGIN PRIVATE KEY-----\\nMIIEvTESTKEY\\n-----END PRIVATE KEY-----\\n",
+});
 
 test("resolveAllowedFirebaseProjectIds deduplicates and validates allowlist entries", () => {
   const ids = resolveAllowedFirebaseProjectIds(
@@ -56,4 +68,86 @@ test("selectAllowlistedProjectId matches allowlisted audiences and never selects
     selectAllowlistedProjectId(attackerToken, allowlist),
     "strange-radar-1xhgq"
   );
+});
+
+test("parseServiceAccountObject normalizes snake_case JSON and escaped newlines", () => {
+  const parsed = parseServiceAccountObject(JSON.parse(SAMPLE_SERVICE_ACCOUNT_JSON));
+  assert.ok(parsed);
+  assert.equal(parsed.projectId, "complaint-management-sys-657a3");
+  assert.equal(
+    parsed.clientEmail,
+    "firebase-adminsdk@complaint-management-sys-657a3.iam.gserviceaccount.com"
+  );
+  assert.ok(parsed.privateKey.includes("\nMIIEvTESTKEY\n"));
+
+  assert.equal(parseServiceAccountObject({ project_id: "only-id" }), null);
+  assert.equal(parseServiceAccountObject(null), null);
+});
+
+test("parseServiceAccountJsonString accepts both raw JSON and base64-encoded JSON", () => {
+  const fromRaw = parseServiceAccountJsonString(SAMPLE_SERVICE_ACCOUNT_JSON);
+  assert.equal(fromRaw?.projectId, "complaint-management-sys-657a3");
+
+  const b64 = Buffer.from(SAMPLE_SERVICE_ACCOUNT_JSON, "utf8").toString("base64");
+  const fromBase64 = parseServiceAccountJsonString(b64);
+  assert.equal(fromBase64?.projectId, "complaint-management-sys-657a3");
+
+  assert.equal(parseServiceAccountJsonString("not-valid-json"), null);
+});
+
+test("loadServiceAccountFromEnv loads JSON key file from FIREBASE_SERVICE_ACCOUNT_PATH or Render secret file", () => {
+  const fakeFs: Record<string, string> = {
+    "/etc/secrets/firebase-service-account.json": SAMPLE_SERVICE_ACCOUNT_JSON,
+    "/custom/key.json": SAMPLE_SERVICE_ACCOUNT_JSON,
+  };
+  const readTextFile = (p: string) => fakeFs[p] || null;
+
+  const fromExplicitPath = loadServiceAccountFromEnv(
+    { FIREBASE_SERVICE_ACCOUNT_PATH: "/custom/key.json" },
+    { readTextFile }
+  );
+  assert.equal(fromExplicitPath.source, "file");
+  assert.equal(fromExplicitPath.filePath, "/custom/key.json");
+  assert.equal(fromExplicitPath.serviceAccount?.projectId, "complaint-management-sys-657a3");
+
+  const fromRenderDefault = loadServiceAccountFromEnv({}, { readTextFile });
+  assert.equal(fromRenderDefault.source, "render-secret-file");
+  assert.equal(fromRenderDefault.filePath, RENDER_DEFAULT_SECRET_FILE_PATH);
+  assert.equal(fromRenderDefault.serviceAccount?.projectId, "complaint-management-sys-657a3");
+
+  const missingFile = loadServiceAccountFromEnv(
+    { FIREBASE_SERVICE_ACCOUNT_PATH: "/missing/key.json" },
+    { readTextFile: () => null }
+  );
+  assert.equal(missingFile.source, "none");
+  assert.equal(missingFile.serviceAccount, null);
+  assert.match(missingFile.warning || "", /unreadable or missing/i);
+});
+
+test("loadServiceAccountFromEnv supports FIREBASE_SERVICE_ACCOUNT_JSON and individual env fields", () => {
+  const fromEnvJson = loadServiceAccountFromEnv(
+    { FIREBASE_SERVICE_ACCOUNT_JSON: SAMPLE_SERVICE_ACCOUNT_JSON },
+    { readTextFile: () => null }
+  );
+  assert.equal(fromEnvJson.source, "env-json");
+  assert.equal(fromEnvJson.serviceAccount?.projectId, "complaint-management-sys-657a3");
+
+  const fromFields = loadServiceAccountFromEnv(
+    {
+      FIREBASE_PROJECT_ID: "complaint-management-sys-657a3",
+      FIREBASE_CLIENT_EMAIL: "bot@complaint-management-sys-657a3.iam.gserviceaccount.com",
+      FIREBASE_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----",
+    },
+    { readTextFile: () => null }
+  );
+  assert.equal(fromFields.source, "env-fields");
+  assert.equal(fromFields.serviceAccount?.projectId, "complaint-management-sys-657a3");
+});
+
+test("canUseMetadataCredentials disables GCP metadata lookups on Render to prevent ETIMEDOUT", () => {
+  assert.equal(canUseMetadataCredentials({ RENDER: "true" }), false);
+  assert.equal(canUseMetadataCredentials({ RENDER: "true", K_SERVICE: "svc" }), false);
+  assert.equal(canUseMetadataCredentials({}), false);
+  assert.equal(canUseMetadataCredentials({ K_SERVICE: "cloud-run-service" }), true);
+  assert.equal(canUseMetadataCredentials({ GOOGLE_CLOUD_PROJECT: "my-gcp-proj" }), true);
 });
