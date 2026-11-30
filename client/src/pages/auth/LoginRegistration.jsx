@@ -3,7 +3,11 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import Button from "../../components/common/Button";
 import { useAlert } from "../../components/common/Alert";
 import { loginUser, registerUser } from "../../services/authService";
-import API from "../../services/api";
+import API, {
+  isStandalonePwa,
+  isNetworkLevelError,
+  getNetworkErrorMessage,
+} from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import SuspendedScreen from "../../components/auth/SuspendedScreen";
 import AuthMotionBackground from "../../components/auth/AuthMotionBackground";
@@ -17,7 +21,11 @@ import {
   getSocialAuthErrorMessage,
 } from "../../utils/authValidation";
 
-import { signInWithPopup, getRedirectResult } from "firebase/auth";
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+} from "firebase/auth";
 
 import {
   auth,
@@ -246,10 +254,30 @@ function Login() {
 
     try {
       setLoading(true);
+      if (isStandalonePwa()) {
+        localStorage.setItem(REDIRECT_PROVIDER_KEY, providerName);
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       const result = await signInWithPopup(auth, provider);
       await exchangeFirebaseUser(result.user, providerName);
     } catch (err) {
       devLog("❌ Social popup error:", err?.code);
+      if (
+        err?.code === "auth/popup-blocked" ||
+        err?.code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        try {
+          localStorage.setItem(REDIRECT_PROVIDER_KEY, providerName);
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirErr) {
+          localStorage.removeItem(REDIRECT_PROVIDER_KEY);
+          const message = getSocialAuthErrorMessage(redirErr, providerName);
+          if (message) alert.error(message);
+          return;
+        }
+      }
       await auth.signOut().catch(() => {});
       const message = getSocialAuthErrorMessage(err, providerName);
       if (message) alert.error(message);
@@ -296,8 +324,8 @@ function Login() {
       if (checkSuspension(err.response, sanitizedData.email)) return;
 
       // ✅ Check network error
-      if (err.code === "ERR_NETWORK" || err.message === "Network Error") {
-        alert.error("Cannot connect to server. Please check your connection.");
+      if (isNetworkLevelError(err)) {
+        alert.error(getNetworkErrorMessage(err));
         return;
       }
 
@@ -352,8 +380,8 @@ function Login() {
         return;
       }
 
-      if (err.code === "ERR_NETWORK" || err.message === "Network Error") {
-        alert.error("Cannot connect to server. Please check your connection.");
+      if (isNetworkLevelError(err)) {
+        alert.error(getNetworkErrorMessage(err));
         return;
       }
 

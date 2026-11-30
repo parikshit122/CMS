@@ -1,53 +1,47 @@
+import { Link } from "react-router-dom";
 import "../../styles/Footer.css";
-import { FaFacebookF, FaTwitter, FaInstagram, FaLinkedinIn } from "react-icons/fa";
+import useInstitutionBranding from "../../hooks/useInstitutionBranding";
 
 function Footer() {
+  const branding = useInstitutionBranding();
+  const siteName = branding.platformName || "ComplaintSync";
+
   return (
     <footer className="footer">
       <div className="footer-container">
-
         <div className="footer-col footer-brand">
-          <h3 className="footer-logo">ComplaintSync</h3>
+          <Link to="/" className="footer-logo-link">
+            <img src="/icon.svg" alt="" width={28} height={28} className="footer-logo-mark" />
+            <span className="footer-logo">{siteName}</span>
+          </Link>
           <p className="footer-desc">
-            Streamlining complaint management for organizations worldwide with
-            modern technology.
+            Unified smart campus grievance redressal, multi-floor indoor wayfinding,
+            QR spot reporting, and real-time SLA transparency in an installable PWA.
           </p>
-
-          {/* ✅ Social Icons */}
-          <div className="footer-social">
-            <a href="#"><FaFacebookF /></a>
-            <a href="#"><FaTwitter /></a>
-            <a href="#"><FaInstagram /></a>
-            <a href="#"><FaLinkedinIn /></a>
-          </div>
-
           <p className="copyright">
-            © 2026 Complaint Management System. All rights reserved.
+            © 2026 {siteName}. Smart Campus Governance Platform.
           </p>
         </div>
 
         <div className="footer-col">
-          <h4 className="footer-title">Features</h4>
+          <h4 className="footer-title">Platform</h4>
           <ul className="footer-links">
-            <li><a href="#">Easy Submission</a></li>
-            <li><a href="#">Real-time Tracking</a></li>
-            <li><a href="#">Secure & Private</a></li>
-            <li><a href="#">Analytics Dashboard</a></li>
-            <li><a href="#">Multi-role Support</a></li>
+            <li><Link to="/">Overview</Link></li>
+            <li><Link to="/campus-map">Interactive Campus Map</Link></li>
+            <li><Link to="/transparency">Live SLA Leaderboard</Link></li>
+            <li><Link to="/report?spot=CAMPUS-CSLAB-02">QR Spot Reporting</Link></li>
           </ul>
         </div>
 
         <div className="footer-col">
-          <h4 className="footer-title">Company</h4>
+          <h4 className="footer-title">Access</h4>
           <ul className="footer-links">
-            <li><a href="#">About Us</a></li>
-            <li><a href="#">Contact Support</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-            <li><a href="#">Terms of Service</a></li>
-            <li><a href="#">Rules & Regulations</a></li>
+            <li><Link to="/auth" state={{ panel: "login" }}>Sign In</Link></li>
+            <li><Link to="/auth" state={{ panel: "register" }}>Create Account</Link></li>
+            <li><Link to="/lost-found">Lost &amp; Found Recovery</Link></li>
+            <li><Link to="/submit">File a Grievance</Link></li>
           </ul>
         </div>
-
       </div>
     </footer>
   );

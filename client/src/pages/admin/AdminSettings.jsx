@@ -10,6 +10,9 @@ import {
   clearAllNotifications,
 } from "../../services/settingsService";
 import { useAlert } from "../../components/common/Alert";
+import useInstitutionBranding, {
+  refreshInstitutionBranding,
+} from "../../hooks/useInstitutionBranding";
 import "../../styles/AdminSettings.css";
 import "boxicons/css/boxicons.min.css";
 
@@ -23,6 +26,7 @@ const TABS = [
 
 export default function AdminSettings() {
   const alert = useAlert();
+  const branding = useInstitutionBranding();
   const [activeTab, setActiveTab] = useState("general");
   const [settings, setSettings] = useState(null);
   const [stats, setStats] = useState(null);
@@ -56,13 +60,20 @@ export default function AdminSettings() {
   };
 
   const handleSave = async () => {
+    const cleanedSiteName = String(settings?.siteName || "").trim();
+    if (!cleanedSiteName) {
+      alert.error("Site Name cannot be empty.");
+      return;
+    }
     try {
       setSaving(true);
-      const res = await updateSettings(settings);
+      const payload = { ...settings, siteName: cleanedSiteName };
+      const res = await updateSettings(payload);
       if (res.success) {
-        alert.success("Settings saved successfully");
         setSettings(res.data);
+        await refreshInstitutionBranding();
         window.dispatchEvent(new Event("branding-updated"));
+        alert.success("Settings saved successfully");
       }
     } catch (err) {
       alert.error(err?.response?.data?.message || "Failed to save");
@@ -158,7 +169,7 @@ export default function AdminSettings() {
       <div className="settings-header">
         <div>
           <h1>System Settings</h1>
-          <p>Configure your ComplaintSync platform</p>
+          <p>Configure your {branding.platformName || "ComplaintSync"} platform</p>
         </div>
         <button
           className="settings-save-btn"

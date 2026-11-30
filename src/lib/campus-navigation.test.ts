@@ -110,12 +110,14 @@ test("findShortestCampusRoute gracefully reports disconnected destination", () =
 
 test("resolveInstitutionBranding & maskInstitutionText enforce Avishkar Blind-Evaluation anonymity", () => {
   const blind = resolveInstitutionBranding({
+    siteName: "CampusPulse",
     siteTagline: "State Engineering University",
     institutionCode: "SEU",
     allowedDomain: "seu.edu",
     blindEvaluationMode: true,
   });
   assert.equal(blind.blindEvaluationMode, true);
+  assert.equal(blind.platformName, "CampusPulse");
   assert.equal(blind.institutionCode, "CAMPUS");
   assert.ok(!blind.institutionName.includes("SEU"));
   assert.equal(
@@ -129,12 +131,14 @@ test("resolveInstitutionBranding & maskInstitutionText enforce Avishkar Blind-Ev
   );
 
   const branded = resolveInstitutionBranding({
+    siteName: "CampusPulse",
     siteTagline: "State Engineering University",
     institutionCode: "SEU",
     allowedDomain: "seu.edu",
     blindEvaluationMode: false,
   });
   assert.equal(branded.blindEvaluationMode, false);
+  assert.equal(branded.platformName, "CampusPulse");
   assert.equal(branded.institutionCode, "SEU");
   assert.equal(branded.institutionName, "State Engineering University");
 });

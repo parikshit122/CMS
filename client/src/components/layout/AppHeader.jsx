@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import NotificationBell from "../notification/NotificationBell";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
+import useInstitutionBranding from "../../hooks/useInstitutionBranding";
 import "../../styles/AdminDashboard.css";
 import "boxicons/css/boxicons.min.css";
 
@@ -9,6 +10,7 @@ const AppHeader = ({ userName, role }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const branding = useInstitutionBranding();
 
   const handleProfileClick = () => navigate("/profile");
 
@@ -34,7 +36,7 @@ const AppHeader = ({ userName, role }) => {
           <i className={`bx ${theme === "dark" ? "bx-sun" : "bx-moon"}`} />
         </button>
         <h2 className="dashboard-logo">
-          ComplaintSync {role === "admin" ? "Admin" : ""}
+          {branding.platformName || "ComplaintSync"} {role === "admin" ? "Admin" : ""}
         </h2>
       </div>
 

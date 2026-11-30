@@ -931,11 +931,12 @@ export interface ResolvedInstitutionBranding {
 export function resolveInstitutionBranding(
   input: InstitutionBrandingInput = {}
 ): ResolvedInstitutionBranding {
+  const platformName = String(input.siteName || "").trim() || "ComplaintSync";
   const blind = input.blindEvaluationMode !== false; // Default ON for Avishkar safety
   if (blind) {
     return {
       blindEvaluationMode: true,
-      platformName: "ComplaintSync",
+      platformName,
       institutionName: "Smart Campus Institution",
       headerSubtitle: "Smart Campus Governance & Wayfinding",
       institutionCode: "CAMPUS",

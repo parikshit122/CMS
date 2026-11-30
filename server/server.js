@@ -23,36 +23,27 @@ const isDev = process.env.NODE_ENV !== "production";
 // ── Create HTTP server from Express app ───────────────────
 const httpServer = http.createServer(app);
 
-// ── Attach socket.io ──────────────────────────────────────
-const configuredOrigins = [
-  ...(process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:5173").split(","),
-  process.env.FRONTEND_URL || "",
-  process.env.RENDER_EXTERNAL_URL || "",
-]
-  .map((o) => o.trim().replace(/\/+$/, ""))
-  .filter(Boolean);
+const {
+  isOriginAllowed,
+  parseConfiguredOrigins,
+} = require("../src/lib/cors-policy.ts");
 
-const isAllowedOrigin = (origin) => {
-  if (!origin) return true;
-  if (configuredOrigins.includes(origin)) return true;
-  try {
-    const { hostname, protocol } = new URL(origin);
-    if (hostname === "localhost" || hostname === "127.0.0.1") return true;
-    if (protocol === "https:" && hostname.endsWith(".run.app")) return true;
-  } catch {
-    return false;
-  }
-  return false;
-};
+// ── Attach socket.io ──────────────────────────────────────
+const configuredOrigins = parseConfiguredOrigins(process.env);
 
 const io = new Server(httpServer, {
   cors: {
-    origin: (origin, cb) => {
-      if (isAllowedOrigin(origin)) return cb(null, true);
-      cb(new Error(`CORS blocked: ${origin}`));
-    },
+    origin: true,
     methods: ["GET", "POST"],
     credentials: true,
+  },
+  allowRequest: (req, cb) => {
+    const origin = req.headers.origin;
+    const requestHost = req.headers["x-forwarded-host"] || req.headers.host;
+    if (isOriginAllowed(origin, { requestHost, configuredOrigins })) {
+      return cb(null, true);
+    }
+    return cb(`CORS blocked: ${origin}`, false);
   },
   transports: ["websocket", "polling"],
 });

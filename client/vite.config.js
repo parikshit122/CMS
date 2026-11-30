@@ -11,6 +11,7 @@ export default defineConfig({
     }),
     VitePWA({
       registerType: "autoUpdate",
+      useCredentials: true,
       includeAssets: ["favicon.svg", "icon.svg", "apple-touch-icon.png"],
       manifest: {
         id: "/",
@@ -50,14 +51,21 @@ export default defineConfig({
         clientsClaim: true,
         globPatterns: ["**/*.{ico,png,svg,woff,woff2}"],
         navigateFallback: null,
+        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith("/api/") ||
+              url.pathname.startsWith("/socket.io/"),
+            handler: "NetworkOnly",
+          },
           {
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
             options: {
               cacheName: "pages-network-first",
-              networkTimeoutSeconds: 4,
+              networkTimeoutSeconds: 8,
               expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 },
               cacheableResponse: { statuses: [200] },
             },

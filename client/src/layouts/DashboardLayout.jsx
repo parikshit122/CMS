@@ -8,6 +8,7 @@ import NotificationBell from "../components/notification/NotificationBell";
 import PWAInstallButton from "../components/pwa/PWAInstallButton";
 import JudgeDemoSwitcher from "../components/demo/JudgeDemoSwitcher";
 import useAuthSync from "../hooks/useAuthSync";
+import useInstitutionBranding from "../hooks/useInstitutionBranding";
 import {
   OPEN_COMMAND_PALETTE_EVENT,
   OPEN_SHORTCUTS_HELP_EVENT,
@@ -25,6 +26,7 @@ export default function DashboardLayout({
 
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const branding = useInstitutionBranding();
   const mac = useMemo(() => isMacPlatform(), []);
   useAuthSync();
 
@@ -80,6 +82,15 @@ export default function DashboardLayout({
             aria-label={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
           >
             <i className={`bx ${theme === "dark" ? "bx-sun" : "bx-moon"} neon-text-orange`} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="island-site-brand"
+            onClick={() => navigate("/")}
+            title={`${branding.platformName || "ComplaintSync"} — Go to Home`}
+          >
+            {branding.platformName || "ComplaintSync"}
           </button>
 
           <button

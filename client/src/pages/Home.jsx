@@ -77,7 +77,7 @@ export default function Home() {
                 Smart Campus Governance &amp; Indoor Wayfinding, Verified in Real Time.
               </h1>
               <p className="av-hero__lead">
-                ComplaintSync unifies custom campus maps with accessible multi-floor Dijkstra routing, QR spot reporting, Marathi/Hindi/English voice intake, Gemini AI triage, map-pinned Lost &amp; Found, and NAAC PDF auditing in one installable PWA.
+                {branding.platformName || "ComplaintSync"} unifies custom campus maps with accessible multi-floor Dijkstra routing, QR spot reporting, Marathi/Hindi/English voice intake, Gemini AI triage, map-pinned Lost &amp; Found, and NAAC PDF auditing in one installable PWA.
               </p>
 
               <div className="av-hero__cta-row">

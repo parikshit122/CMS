@@ -29,37 +29,35 @@ app.use(
 // ── 2. Compression ────────────────────────────────────────
 app.use(compression());
 
+const {
+  isOriginAllowed,
+  parseConfiguredOrigins,
+} = require("../src/lib/cors-policy.ts");
+
 // ── 3. CORS ───────────────────────────────────────────────
-const configuredOrigins = [
-  ...(process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:5173").split(","),
-  process.env.FRONTEND_URL || "",
-  process.env.RENDER_EXTERNAL_URL || "",
-]
-  .map((o) => o.trim().replace(/\/+$/, ""))
-  .filter(Boolean);
+const configuredOrigins = parseConfiguredOrigins(process.env);
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      if (configuredOrigins.includes(origin)) return callback(null, true);
-      try {
-        const { hostname, protocol } = new URL(origin);
-        if (hostname === "localhost" || hostname === "127.0.0.1") {
-          return callback(null, true);
-        }
-        if (protocol === "https:" && hostname.endsWith(".run.app")) {
-          return callback(null, true);
-        }
-      } catch {
-        // invalid origin header
-      }
-      return callback(new Error(`CORS blocked: ${origin}`));
-    },
-    credentials:    true,
-    methods:        ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-    exposedHeaders: ["Set-Cookie"],
+  cors((req, callback) => {
+    const origin = req.header("Origin");
+    const requestHost = req.headers["x-forwarded-host"] || req.headers.host;
+
+    if (isOriginAllowed(origin, { requestHost, configuredOrigins })) {
+      return callback(null, {
+        origin: true,
+        credentials: true,
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "X-Requested-With",
+          "Cache-Control",
+        ],
+        exposedHeaders: ["Set-Cookie"],
+      });
+    }
+
+    return callback(new Error(`CORS blocked: ${origin}`));
   })
 );
 

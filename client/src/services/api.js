@@ -4,8 +4,44 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 const API = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: false,
+  withCredentials: true,
+  timeout: 25000,
 });
+
+export const isStandalonePwa = () => {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator?.standalone === true
+  );
+};
+
+export const isNetworkLevelError = (err) => {
+  if (!err) return false;
+  return (
+    !err.response &&
+    (err.code === "ERR_NETWORK" ||
+      err.code === "ECONNABORTED" ||
+      err.message === "Network Error")
+  );
+};
+
+export const getNetworkErrorMessage = (err) => {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return "You appear to be offline. Please check your internet connection and try again.";
+  }
+
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  if (isStandalonePwa() && host.endsWith(".run.app")) {
+    return "Could not reach the server from the installed preview app. Please refresh or open the Shared App URL in your browser to reconnect.";
+  }
+
+  if (err?.code === "ECONNABORTED") {
+    return "The server took too long to respond (it may be waking up). Please try again in a few seconds.";
+  }
+
+  return "Cannot connect to server. Please check your internet connection and try again.";
+};
 
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");
@@ -25,7 +61,7 @@ API.interceptors.request.use((config) => {
 API.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config || {};
 
     if (error.response?.status === 503 && error.response?.data?.maintenance) {
       const message =
@@ -36,6 +72,23 @@ API.interceptors.response.use(
         window.location.replace("/maintenance");
       }
       return Promise.reject(error);
+    }
+
+    // Retry once on transient cold-start / wake-from-sleep network or gateway errors
+    const status = error.response?.status;
+    const isTransientGateway =
+      status === 502 ||
+      status === 504 ||
+      (status === 503 && !error.response?.data?.maintenance);
+
+    if (
+      (isNetworkLevelError(error) || isTransientGateway) &&
+      !originalRequest._networkRetry &&
+      (typeof navigator === "undefined" || navigator.onLine !== false)
+    ) {
+      originalRequest._networkRetry = true;
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return API(originalRequest);
     }
 
     if (
@@ -55,6 +108,7 @@ API.interceptors.response.use(
         const response = await axios.post(
           `${API_BASE_URL}/auth/refresh-token`,
           { refreshToken },
+          { withCredentials: true, timeout: 15000 },
         );
 
         const newAccessToken = response.data.accessToken;
