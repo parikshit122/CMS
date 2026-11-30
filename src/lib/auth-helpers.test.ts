@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizeSocialProvider,
+  extractSocialIdentityFromDecodedToken,
   sanitizeAvatarUrl,
   canLinkSocialAccount,
   validatePasswordAgainstPolicy,
@@ -19,6 +20,75 @@ describe("auth-helpers — social provider & avatar sanitization", () => {
     assert.equal(normalizeSocialProvider("facebook.com"), "facebook");
     assert.equal(normalizeSocialProvider("custom-spoofed"), "social");
     assert.equal(normalizeSocialProvider(undefined), "social");
+  });
+
+  it("extracts email from top-level claim when present", () => {
+    const res = extractSocialIdentityFromDecodedToken({
+      email: "  user@college.edu  ",
+      email_verified: true,
+      name: "  Alex Student ",
+      picture: "https://lh3.googleusercontent.com/a/photo.jpg",
+      firebase: {
+        sign_in_provider: "google.com",
+        identities: { email: ["other@college.edu"] },
+      },
+    });
+    assert.deepEqual(res, {
+      email: "user@college.edu",
+      emailVerified: true,
+      provider: "google",
+      name: "Alex Student",
+      picture: "https://lh3.googleusercontent.com/a/photo.jpg",
+    });
+  });
+
+  it("falls back to firebase.identities.email for Google multi-account mode tokens", () => {
+    const res = extractSocialIdentityFromDecodedToken({
+      name: "Parikshit",
+      picture: "https://lh3.googleusercontent.com/a/pic.jpg",
+      firebase: {
+        sign_in_provider: "google.com",
+        identities: {
+          "google.com": ["12345"],
+          email: ["parikshitwadkar96@gmail.com"],
+        },
+      },
+    });
+    assert.deepEqual(res, {
+      email: "parikshitwadkar96@gmail.com",
+      emailVerified: true,
+      provider: "google",
+      name: "Parikshit",
+      picture: "https://lh3.googleusercontent.com/a/pic.jpg",
+    });
+  });
+
+  it("keeps emailVerified false for non-Google identity fallback when email_verified is omitted", () => {
+    const res = extractSocialIdentityFromDecodedToken({
+      firebase: {
+        sign_in_provider: "github.com",
+        identities: {
+          email: ["dev@example.com"],
+        },
+      },
+    });
+    assert.equal(res.email, "dev@example.com");
+    assert.equal(res.provider, "github");
+    assert.equal(res.emailVerified, false);
+  });
+
+  it("honors explicit email_verified: false even for Google tokens", () => {
+    const res = extractSocialIdentityFromDecodedToken({
+      email_verified: false,
+      firebase: {
+        sign_in_provider: "google.com",
+        identities: {
+          email: ["unverified@gmail.com"],
+        },
+      },
+    });
+    assert.equal(res.email, "unverified@gmail.com");
+    assert.equal(res.emailVerified, false);
   });
 
   it("allows only valid https avatar URLs and strips unsafe schemes", () => {

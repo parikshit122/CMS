@@ -40,7 +40,7 @@ const {
 } = require("../services/email.service");
 const { isTokenInvalidated } = require("../middlewares/auth.middleware");
 const {
-  normalizeSocialProvider,
+  extractSocialIdentityFromDecodedToken,
   sanitizeAvatarUrl,
   validatePasswordAgainstPolicy,
   isEmailServiceReady,
@@ -360,17 +360,23 @@ const socialLogin = async (req, res) => {
     }
 
     const decoded = await admin.verifyIdToken(idToken);
-    let { email, name, picture, firebase, uid } = decoded;
-    let emailVerified = Boolean(decoded.email_verified);
-    const provider = normalizeSocialProvider(firebase?.sign_in_provider);
+    const { uid } = decoded;
+    let { email, emailVerified, provider, name, picture } =
+      extractSocialIdentityFromDecodedToken(decoded);
 
     if (!email && uid) {
       try {
         const userRecord = await admin.getUser(uid);
         email =
-          userRecord.email ||
-          (userRecord.providerData && userRecord.providerData[0]?.email);
-        emailVerified = emailVerified || Boolean(userRecord.emailVerified);
+          (typeof userRecord.email === "string" && userRecord.email.trim()) ||
+          userRecord.providerData
+            ?.find((p) => typeof p?.email === "string" && p.email.trim())
+            ?.email?.trim() ||
+          "";
+        emailVerified =
+          emailVerified ||
+          Boolean(userRecord.emailVerified) ||
+          Boolean(email && provider === "google");
         if (!name && userRecord.displayName) name = userRecord.displayName;
         if (!picture && userRecord.photoURL) picture = userRecord.photoURL;
       } catch (err) {
