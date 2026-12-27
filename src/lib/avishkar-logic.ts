@@ -509,11 +509,13 @@ export function maskComplaintForPublic(
  * Normalizes a QR spot code into a safe uppercase slug (e.g., "CAMPUS-CSLAB-02").
  */
 export function normalizeSpotCode(raw: string): string {
-  return String(raw || "")
+  // Split/filter/join keeps this O(n): the previous chained regexes with
+  // overlapping quantifiers (`-{2,}`, `^-+|-+$`) backtracked polynomially
+  // on long dash runs (CodeQL js/polynomial-redos).
+  const slug = String(raw || "")
     .toUpperCase()
-    .trim()
-    .replace(/[^A-Z0-9-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+    .join("-");
+  return slug.slice(0, 32).replace(/-+$/, "");
 }

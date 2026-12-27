@@ -7,6 +7,7 @@ const compression   = require("compression");
 const cookieParser  = require("cookie-parser");
 const mongoSanitize = require("./middlewares/sanitize");
 const { generalLimiter } = require("./middlewares/rateLimiters");
+const { csrfProtection } = require("./middlewares/csrf");
 const {
   errorHandler,
   notFoundHandler,
@@ -16,38 +17,34 @@ const app = express();
 
 app.set("trust proxy", 1);
 
-// ── 1. Security Headers (iframe & SPA friendly) ───────────
-// Security headers. CSP + framing protection are enforced in production;
-// in non-production the framing directives are relaxed so the app can be
-// embedded in local/preview iframes. COOP stays "unsafe-none" so Firebase
-// social-login popups keep working (window.opener must survive).
-const isProduction = process.env.NODE_ENV === "production";
+// ── 1. Security Headers ───────────────────────────────────
+// Strict CSP + framing/CORP/COOP policies. COOP uses
+// "same-origin-allow-popups" so Firebase social-login popups keep working
+// while the main page stays isolated; COEP "credentialless" lets us load
+// cross-origin images (Cloudinary/Google avatars) without credentials.
 app.use(
   helmet({
-    crossOriginResourcePolicy: { policy: "cross-origin" },
-    crossOriginOpenerPolicy:   { policy: "unsafe-none"  },
-    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "same-origin" },
+    crossOriginOpenerPolicy:   { policy: "same-origin-allow-popups" },
+    crossOriginEmbedderPolicy: { policy: "credentialless" },
     contentSecurityPolicy: {
       directives: {
         defaultSrc:  ["'self'"],
         scriptSrc:   ["'self'"],
         styleSrc:    ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc:     ["'self'", "data:", "https://fonts.gstatic.com"],
-        imgSrc:      ["'self'", "data:", "blob:", "https:"],
-        // Firebase Auth / Google API endpoints are called from the browser;
-        // WebSocket (Socket.IO) uses wss: on the same deployment.
-        connectSrc:  ["'self'", "https:", "wss:"],
+        imgSrc:      ["'self'", "data:", "blob:", "https://res.cloudinary.com", "https://*.googleusercontent.com"],
+        // Firebase Auth endpoints only; same-origin Socket.IO uses 'self'.
+        connectSrc:  ["'self'", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com"],
         frameSrc:    ["'self'", "https://*.firebaseapp.com", "https://accounts.google.com"],
         workerSrc:   ["'self'", "blob:"],
         objectSrc:   ["'none'"],
         baseUri:     ["'self'"],
         formAction:  ["'self'"],
-        // Helmet's default CSP adds frame-ancestors 'self'; override it
-        // explicitly so non-production previews stay embeddable.
-        frameAncestors: isProduction ? ["'self'"] : ["*"],
+        frameAncestors: ["'self'"],
       },
     },
-    frameguard: isProduction ? { action: "sameorigin" } : false,
+    frameguard: { action: "sameorigin" },
   })
 );
 
@@ -99,6 +96,9 @@ app.use(mongoSanitize);
 
 // ── 6. Rate Limiting ──────────────────────────────────────
 app.use("/api/", generalLimiter);
+
+// ── 6b. CSRF protection (Origin check on state-changing requests) ──
+app.use("/api", csrfProtection);
 
 // ── 7. Remove fingerprinting ──────────────────────────────
 app.disable("x-powered-by");

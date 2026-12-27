@@ -5,6 +5,7 @@ const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const app = require("./app");
 const { getJwtSecret } = require("./utils/generateToken");
+const { isTokenInvalidated } = require("./middlewares/auth.middleware");
 const adminAuth = require("./config/firebaseadmin");
 const { pool } = require("../src/db/index.ts");
 const {
@@ -54,11 +55,16 @@ io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error("Authentication required"));
 
+    // Honor logout revocation symmetrically with HTTP auth (protect).
+    if (await isTokenInvalidated(token)) {
+      return next(new Error("Token has been invalidated"));
+    }
+
     let user = null;
     try {
       const decoded = jwt.verify(token, getJwtSecret());
       if (decoded?.id) {
-        user = await findUserById(decoded.id);
+        user = await findUserById(decoded.id, { includeSensitive: true });
       }
     } catch {
       if (adminAuth) {
@@ -71,8 +77,21 @@ io.use(async (socket, next) => {
 
     if (!user) return next(new Error("User not found"));
     if (user.isActive === false) return next(new Error("Account deactivated"));
+    if (user.lockUntil && new Date(user.lockUntil) > new Date()) {
+      return next(new Error("Account locked"));
+    }
+    if (user.suspendedUntil && new Date(user.suspendedUntil) > new Date()) {
+      return next(new Error("Account suspended"));
+    }
 
-    socket.user = user;
+    const {
+      password: _sp,
+      passwordResetOTP: _srp,
+      passwordResetToken: _srpt,
+      emailVerificationOTP: _sevo,
+      ...safeSocketUser
+    } = user;
+    socket.user = safeSocketUser;
     next();
   } catch {
     next(new Error("Invalid token"));

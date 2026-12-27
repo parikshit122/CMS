@@ -212,10 +212,12 @@ const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
  * Generates an unambiguous 6-character physical handover pickup code (e.g. LF-7K9P2M).
  */
 export function generateHandoverCode(): string {
-  const bytes = crypto.randomBytes(6);
+  // crypto.randomInt uses rejection sampling internally, avoiding the
+  // modulo bias of `randomBytes[i] % alphabet.length` when the alphabet
+  // size (31) does not divide 256 evenly.
   let suffix = "";
   for (let i = 0; i < 6; i += 1) {
-    suffix += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    suffix += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
   }
   return `LF-${suffix}`;
 }

@@ -9,7 +9,6 @@ import {
   browserLocalPersistence,
   setPersistence,
 } from "firebase/auth";
-import firebaseAppletConfig from "../../firebase-applet-config.json";
 
 const cleanEnv = (value) => {
   if (!value) return "";
@@ -20,16 +19,17 @@ const cleanEnv = (value) => {
     .trim();
 };
 
+// Firebase web config is supplied via client build-time env vars
+// (VITE_FIREBASE_*). Never commit a firebase-applet-config.json — a
+// previously committed Google API key was publicly leaked via secret scanning.
 const firebaseConfig = {
-  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY) || firebaseAppletConfig.apiKey,
-  authDomain: cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || firebaseAppletConfig.authDomain,
-  projectId: cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || firebaseAppletConfig.projectId,
-  storageBucket: cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) || firebaseAppletConfig.storageBucket,
-  messagingSenderId:
-    cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) || firebaseAppletConfig.messagingSenderId,
-  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID) || firebaseAppletConfig.appId,
-  measurementId:
-    cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) || firebaseAppletConfig.measurementId,
+  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain: cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId: cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+  storageBucket: cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID),
+  measurementId: cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID),
 };
 
 const hasFirebaseConfig = Boolean(
