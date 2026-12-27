@@ -63,6 +63,28 @@ const uploadLimiter = rateLimit({
   skip:            skipAll,
 });
 
+// Public demo-login issues real JWTs for pre-seeded demo accounts, so it
+// gets a strict budget (endpoint itself is disabled unless explicitly enabled).
+const demoLoginLimiter = rateLimit({
+  windowMs:        60 * 60 * 1000,
+  max:             10,
+  message:         { success: false, message: "Too many demo login attempts. Please try again later." },
+  standardHeaders: true,
+  legacyHeaders:   false,
+  skip:            skipAll,
+});
+
+// Public complaint tracking uses sequential CMP-YYYY-NNNN IDs; throttle
+// lookups so the ID space cannot be enumerated at speed.
+const publicTrackLimiter = rateLimit({
+  windowMs:        15 * 60 * 1000,
+  max:             30,
+  message:         { success: false, message: "Too many tracking lookups. Please try again later." },
+  standardHeaders: true,
+  legacyHeaders:   false,
+  skip:            skipAll,
+});
+
 const adminLimiter = rateLimit({
   windowMs:        15 * 60 * 1000,
   max:             200,
@@ -80,4 +102,6 @@ module.exports = {
   generalLimiter,
   uploadLimiter,
   adminLimiter,
+  demoLoginLimiter,
+  publicTrackLimiter,
 };

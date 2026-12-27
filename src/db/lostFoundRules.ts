@@ -324,3 +324,68 @@ export function buildLostFoundContactLinks(
   };
 }
 
+
+// ── At-rest encryption for secrets ────────────────────────
+// verificationAnswerSecret and the handover pickup code must remain
+// recoverable (fuzzy answer scoring / approved-claimant display), so they
+// are encrypted with AES-256-GCM rather than stored in plaintext. The key
+// is a SHA-256 expansion of LOST_FOUND_ENCRYPTION_KEY (or JWT_SECRET).
+// Values written before this change (no prefix) are treated as legacy
+// plaintext and returned as-is; wrong-key/ciphertext values fail closed.
+const SECRET_ENC_PREFIX = "enc:v1:";
+
+function getSecretEncryptionKey(): Buffer {
+  const secret =
+    process.env.LOST_FOUND_ENCRYPTION_KEY || process.env.JWT_SECRET || "";
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "LOST_FOUND_ENCRYPTION_KEY (or JWT_SECRET) must be set in production to encrypt Lost & Found secrets."
+      );
+    }
+    return crypto
+      .createHash("sha256")
+      .update("complaintsync-dev-lostfound-key")
+      .digest();
+  }
+  return crypto.createHash("sha256").update(secret).digest();
+}
+
+export function encryptSecret(plain: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv(
+    "aes-256-gcm",
+    getSecretEncryptionKey(),
+    iv
+  );
+  const ct = Buffer.concat([
+    cipher.update(String(plain), "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${SECRET_ENC_PREFIX}${iv.toString("base64url")}.${tag.toString(
+    "base64url"
+  )}.${ct.toString("base64url")}`;
+}
+
+export function decryptSecret(stored: string | null | undefined): string {
+  const value = String(stored ?? "");
+  if (!value.startsWith(SECRET_ENC_PREFIX)) return value; // legacy plaintext
+  try {
+    const [ivB64, tagB64, ctB64] = value
+      .slice(SECRET_ENC_PREFIX.length)
+      .split(".");
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      getSecretEncryptionKey(),
+      Buffer.from(ivB64, "base64url")
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(ctB64, "base64url")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    return "";
+  }
+}

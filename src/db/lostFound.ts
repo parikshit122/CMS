@@ -9,6 +9,8 @@ import {
 } from "./schema.ts";
 import { toNumericId } from "./users.ts";
 import {
+  decryptSecret,
+  encryptSecret,
   evaluateClaimEligibility,
   generateHandoverCode,
   hashHandoverCode,
@@ -143,13 +145,13 @@ export function serializeLostFoundItem(
   // STRICT SERVER-SIDE PRIVACY BOUNDARY:
   // Expected verification secret & private finder notes are NEVER exposed to public claimants.
   if (canReview) {
-    payload.verificationAnswerSecret = row.verificationAnswerSecret;
+    payload.verificationAnswerSecret = decryptSecret(row.verificationAnswerSecret);
     payload.privateNotes = row.privateNotes || "";
   }
 
   // Handover pickup code is ONLY shown to the verified approved claimant.
   if (showHandoverCode && row.handoverCodePlain) {
-    payload.handoverCode = row.handoverCodePlain;
+    payload.handoverCode = decryptSecret(row.handoverCodePlain);
   }
 
   return payload;
@@ -228,7 +230,7 @@ export async function createLostFoundItem(data: {
         imagePublicId: data.imagePublicId || "",
         blurImagePublicly: data.blurImagePublicly !== false,
         verificationQuestion: data.verificationQuestion.trim(),
-        verificationAnswerSecret: data.verificationAnswerSecret.trim(),
+        verificationAnswerSecret: encryptSecret(data.verificationAnswerSecret.trim()),
         privateNotes: (data.privateNotes || "").trim(),
         mapNodeId: toNumericId(data.mapNodeId),
         status: "open",
@@ -534,7 +536,7 @@ export async function createLostFoundClaim(params: {
     }
 
     const match = scoreVerificationAnswer(
-      item.verificationAnswerSecret,
+      decryptSecret(item.verificationAnswerSecret),
       params.verificationAnswer
     );
 
@@ -649,7 +651,7 @@ export async function getClaimsForItem(itemId: unknown, viewer: ViewerContext) {
 
     return {
       canReview,
-      expectedAnswer: canReview ? item.verificationAnswerSecret : undefined,
+      expectedAnswer: canReview ? decryptSecret(item.verificationAnswerSecret) : undefined,
       privateNotes: canReview ? item.privateNotes || "" : undefined,
       claims: rows.map(({ claim, claimant, reviewer }) => ({
         _id: String(claim.id),
@@ -790,7 +792,7 @@ export async function reviewLostFoundClaim(params: {
           status: "approved",
           approvedClaimId: claim.id,
           handoverCodeHash: handoverHash,
-          handoverCodePlain: handoverCode,
+          handoverCodePlain: encryptSecret(handoverCode),
           updatedAt: now,
         })
         .where(eq(lostFoundItems.id, item.id));

@@ -92,12 +92,17 @@ router.post("/refresh-token", refreshToken);
 router.get("/me", protect, getMe);
 
 // ✅ Logout - Blacklist access and optional refresh token
-router.post("/logout", protect, (req, res) => {
+router.post("/logout", protect, async (req, res) => {
   try {
-    invalidateToken(req.token);
-    if (typeof req.body?.refreshToken === "string" && req.body.refreshToken.trim()) {
-      invalidateToken(req.body.refreshToken.trim());
+    await invalidateToken(req.token);
+    const cookieRefreshToken = req.cookies?.refreshToken;
+    if (typeof cookieRefreshToken === "string" && cookieRefreshToken.trim()) {
+      await invalidateToken(cookieRefreshToken.trim());
     }
+    if (typeof req.body?.refreshToken === "string" && req.body.refreshToken.trim()) {
+      await invalidateToken(req.body.refreshToken.trim());
+    }
+    res.clearCookie("refreshToken", { path: "/api/auth" });
     res.json({
       success: true,
       message: "Logged out successfully.",

@@ -10,7 +10,8 @@
     "dev": "if [ ! -s client/dist/index.html ] || [ ! -d client/dist/assets ]; then npm --prefix client run build; fi && ./node_modules/.bin/tsx server/server.js",
     "lint": "for f in server/*.js server/config/*.js server/constants/*.js server/controllers/*.js server/middlewares/*.js server/routes/*.js server/services/*.js server/utils/*.js; do node --check \"$f\" || exit 1; done",
     "server": "./node_modules/.bin/tsx server/server.js",
-    "client": "cd client && npm run dev"
+    "client": "cd client && npm run dev",
+    "test": "tsx --test src/lib/*.test.ts src/db/*.test.ts && node --test server/__tests__/unit.security-and-logic.test.js && npm --prefix client run test -- --run"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

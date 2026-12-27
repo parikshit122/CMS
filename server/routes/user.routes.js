@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { protect } = require("../middlewares/auth.middleware");
-const { upload } = require("../middlewares/upload.middleware");
+const { upload, verifyImageContent } = require("../middlewares/upload.middleware");
 const { uploadAvatar } = require("../controllers/user.controller");
 const {
   findUserById,
@@ -26,7 +26,7 @@ router.post(
           message: `Upload error: ${err.message}`,
         });
       }
-      next();
+      verifyImageContent(req, res, next);
     });
   },
   uploadAvatar

@@ -39,6 +39,12 @@ const trackPublicComplaint = async (req, res) => {
         message: "Please enter a valid complaint reference ID (e.g. CMP-2026-0001).",
       });
     }
+    if (!/^CMP-\d{4}-\d{4,}$/i.test(cleaned)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid complaint reference ID (e.g. CMP-2026-0001).",
+      });
+    }
     const masked = await trackComplaintPublicly(cleaned);
     if (!masked) {
       return res.status(404).json({
@@ -81,6 +87,16 @@ const judgeDemoLogin = async (req, res) => {
       });
     }
 
+    // This endpoint mints real JWTs, including for an admin demo account.
+    // It must stay OFF unless the operator explicitly enables it (e.g. for a
+    // judged demo), and demo-admin requires a separate opt-in.
+    if (process.env.ENABLE_DEMO_LOGIN !== "true") {
+      return res.status(404).json({ success: false, message: "Demo login is disabled." });
+    }
+    if (roleKey === "admin" && process.env.DEMO_ADMIN_LOGIN_ENABLED !== "true") {
+      return res.status(403).json({ success: false, message: "Demo admin login is disabled." });
+    }
+
     const { demoUsers } = await seedOrResetDemoCampusData(false);
     const targetUser = demoUsers[roleKey];
     if (!targetUser) {
@@ -92,6 +108,13 @@ const judgeDemoLogin = async (req, res) => {
 
     const accessToken = generateAccessToken(targetUser.id);
     const refreshToken = generateRefreshToken(targetUser.id);
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/auth",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
     const branding = await getInstitutionBranding();
     const blind = branding.blindEvaluationMode;
 

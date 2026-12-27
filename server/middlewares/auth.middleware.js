@@ -1,24 +1,20 @@
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const { getJwtSecret } = require("../utils/generateToken");
 const adminAuth = require("../config/firebaseadmin");
 const {
   findUserById,
   getOrCreateFirebaseUser,
+  revokeTokenHash,
+  isTokenHashRevoked,
 } = require("../../src/db/users.ts");
 const { normalizeSocialProvider } = require("../../src/lib/auth-helpers.ts");
 
-// ── Token blacklist ───────────────────────────────────────
-const tokenBlacklist = new Map();
-
-const cleanupInterval = setInterval(() => {
-  const now = Date.now();
-  for (const [token, expiresAt] of tokenBlacklist.entries()) {
-    if (expiresAt < now) {
-      tokenBlacklist.delete(token);
-    }
-  }
-}, 15 * 60 * 1000);
-cleanupInterval.unref();
+// ── Token blacklist (DB-backed) ───────────────────────────
+// Invalidated tokens are stored as SHA-256 hashes in Postgres so logout is
+// honored across restarts and multiple server instances/replicas.
+const hashToken = (token) =>
+  crypto.createHash("sha256").update(String(token)).digest("hex");
 
 const protect = async (req, res, next) => {
   try {
@@ -45,7 +41,7 @@ const protect = async (req, res, next) => {
       });
     }
 
-    if (tokenBlacklist.has(token)) {
+    if (await isTokenHashRevoked(hashToken(token))) {
       return res.status(401).json({
         success: false,
         message: "Token has been invalidated. Please login again.",
@@ -141,8 +137,10 @@ const protect = async (req, res, next) => {
     const {
       password: _p,
       passwordResetOTP: _pro,
+      passwordResetOTPAttempts: _proa,
       passwordResetToken: _prt,
       emailVerificationOTP: _evo,
+      emailVerificationAttempts: _evoa,
       ...safeUser
     } = user;
 
@@ -170,28 +168,25 @@ const authorize = (...roles) => {
   };
 };
 
-const invalidateToken = (token) => {
+const invalidateToken = async (token) => {
+  if (!token || typeof token !== "string") return;
+  let expiresAt = Date.now() + 15 * 60 * 1000;
   try {
     const decoded = jwt.decode(token);
-    const expiresAt = decoded?.exp
-      ? decoded.exp * 1000
-      : Date.now() + 15 * 60 * 1000;
-
-    tokenBlacklist.set(token, expiresAt);
+    if (decoded?.exp) expiresAt = decoded.exp * 1000;
   } catch {
-    tokenBlacklist.set(token, Date.now() + 15 * 60 * 1000);
+    // keep the default short expiry
+  }
+  try {
+    await revokeTokenHash(hashToken(token), new Date(expiresAt));
+  } catch (err) {
+    console.error("[AuthMiddleware] Failed to revoke token:", err?.message || err);
   }
 };
 
-const isTokenInvalidated = (token) => {
+const isTokenInvalidated = async (token) => {
   if (!token || typeof token !== "string") return false;
-  const expiresAt = tokenBlacklist.get(token);
-  if (!expiresAt) return false;
-  if (expiresAt < Date.now()) {
-    tokenBlacklist.delete(token);
-    return false;
-  }
-  return true;
+  return isTokenHashRevoked(hashToken(token));
 };
 
 /**
@@ -214,7 +209,7 @@ const optionalProtect = async (req, res, next) => {
       return next();
     }
 
-    if (isTokenInvalidated(token)) {
+    if (await isTokenInvalidated(token)) {
       return next();
     }
 
@@ -254,8 +249,10 @@ const optionalProtect = async (req, res, next) => {
     const {
       password: _p,
       passwordResetOTP: _pro,
+      passwordResetOTPAttempts: _proa,
       passwordResetToken: _prt,
       emailVerificationOTP: _evo,
+      emailVerificationAttempts: _evoa,
       ...safeUser
     } = user;
 

@@ -2,7 +2,7 @@ const express = require("express");
 const router  = express.Router();
 const { protect }              = require("../middlewares/auth.middleware");
 const { authorizeRoles }       = require("../middlewares/role.middleware");
-const { uploadComplaintFiles } = require("../middlewares/upload.middleware");
+const { uploadComplaintFiles, verifyImageContent } = require("../middlewares/upload.middleware");
 const {
   submitComplaint,
   getComplaintById,
@@ -32,7 +32,7 @@ router.post(
           message: err.message || "File upload error",
         });
       }
-      next();
+      verifyImageContent(req, res, next);
     });
   },
   submitComplaint

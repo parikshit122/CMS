@@ -39,7 +39,7 @@ const io = new Server(httpServer, {
   },
   allowRequest: (req, cb) => {
     const origin = req.headers.origin;
-    const requestHost = req.headers["x-forwarded-host"] || req.headers.host;
+    const requestHost = req.headers.host || req.headers["x-forwarded-host"];
     if (isOriginAllowed(origin, { requestHost, configuredOrigins })) {
       return cb(null, true);
     }

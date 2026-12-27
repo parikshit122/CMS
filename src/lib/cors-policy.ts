@@ -19,15 +19,11 @@ export function parseConfiguredOrigins(
 const PRIVATE_LAN_RE =
   /^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})$/;
 
-const TRUSTED_HOSTING_SUFFIXES = [
-  ".run.app",
-  ".onrender.com",
-  ".vercel.app",
-  ".web.app",
-  ".firebaseapp.com",
-  ".netlify.app",
-  ".railway.app",
-];
+// NOTE: Shared hosting suffixes (*.vercel.app, *.onrender.com, ...) are
+// deliberately NOT trusted here. CORS is credentialed (credentials: true),
+// so wildcard platform domains would let any tenant on those platforms make
+// credentialed cross-origin requests. Production origins must be listed
+// explicitly via CORS_ORIGIN / FRONTEND_URL / APP_URL.
 
 function extractFirstHost(raw?: string | string[] | null): string {
   if (!raw) return "";
@@ -59,7 +55,9 @@ export function isOriginAllowed(
   if (!trimmedOrigin) return true;
 
   const configured = options.configuredOrigins || [];
-  if (configured.includes("*") || configured.includes(trimmedOrigin)) {
+  // A "*" entry is intentionally not honored: combined with credentialed
+  // CORS it would reflect any origin. List exact origins instead.
+  if (configured.includes(trimmedOrigin)) {
     return true;
   }
 
@@ -80,19 +78,18 @@ export function isOriginAllowed(
   }
 
   const hostname = parsed.hostname.toLowerCase();
-  if (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "::1" ||
-    hostname === "[::1]" ||
-    PRIVATE_LAN_RE.test(hostname)
-  ) {
-    return true;
-  }
 
+  // Local development convenience only — never trust loopback/LAN origins in
+  // production, where any device on the same network could otherwise make
+  // credentialed requests.
+  const isProduction = process.env.NODE_ENV === "production";
   if (
-    parsed.protocol === "https:" &&
-    TRUSTED_HOSTING_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
+    !isProduction &&
+    (hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]" ||
+      PRIVATE_LAN_RE.test(hostname))
   ) {
     return true;
   }

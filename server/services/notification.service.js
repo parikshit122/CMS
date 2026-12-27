@@ -433,7 +433,7 @@ const notifyLostFoundClaimDecision = async ({
       sender: reviewerId,
       type: "lost_found_claim_approved",
       title: `Ownership Verified (${item.itemCode})`,
-      message: `Your claim for "${item.title}" was approved! Open Lost & Found to view your private Handover Pickup Code (${handoverCode}) and collect your item.`,
+      message: `Your claim for "${item.title}" was approved! Open Lost & Found to view your private Handover Pickup Code and collect your item.`,
       app,
     });
     return;

@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "./index.ts";
-import { complaints, users } from "./schema.ts";
+import { complaints, revokedTokens, users } from "./schema.ts";
 import {
   canLinkSocialAccount,
   normalizeSocialProvider,
@@ -61,6 +61,7 @@ export const serializeUser = (
     base.passwordResetOTPExpiry = user.passwordResetOTPExpiry;
     base.passwordResetToken = user.passwordResetToken;
     base.passwordResetTokenExpiry = user.passwordResetTokenExpiry;
+    base.passwordResetOTPAttempts = user.passwordResetOTPAttempts;
     base.emailVerificationOTP = user.emailVerificationOTP;
     base.emailVerificationOTPExpiry = user.emailVerificationOTPExpiry;
     base.emailVerificationAttempts = user.emailVerificationAttempts;
@@ -511,5 +512,43 @@ export async function countUsers(role?: string): Promise<number> {
     return Number(result[0]?.value || 0);
   } catch (error) {
     throw wrapDbError("countUsers", error);
+  }
+}
+
+// ── Revoked token blacklist (DB-backed) ───────────────────
+// Tokens are stored as SHA-256 hashes (see auth.middleware hashToken), so a
+// database leak never yields usable sessions. Expired rows are pruned lazily.
+export async function revokeTokenHash(tokenHash: string, expiresAt: Date) {
+  try {
+    await db
+      .insert(revokedTokens)
+      .values({ tokenHash, expiresAt })
+      .onConflictDoUpdate({
+        target: revokedTokens.tokenHash,
+        set: { expiresAt },
+      });
+  } catch (error) {
+    throw wrapDbError("revokeTokenHash", error);
+  }
+}
+
+export async function isTokenHashRevoked(tokenHash: string): Promise<boolean> {
+  try {
+    const rows = await db
+      .select({ expiresAt: revokedTokens.expiresAt })
+      .from(revokedTokens)
+      .where(eq(revokedTokens.tokenHash, tokenHash))
+      .limit(1);
+    if (!rows[0]) return false;
+    if (new Date(rows[0].expiresAt).getTime() < Date.now()) {
+      await db
+        .delete(revokedTokens)
+        .where(eq(revokedTokens.tokenHash, tokenHash))
+        .catch(() => {});
+      return false;
+    }
+    return true;
+  } catch (error) {
+    throw wrapDbError("isTokenHashRevoked", error);
   }
 }

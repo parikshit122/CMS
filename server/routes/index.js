@@ -28,7 +28,6 @@ router.use("/admin", adminRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/lost-found", lostFoundRoutes);
 router.use("/avishkar", avishkarRoutes);
-router.use("/ai", avishkarRoutes);
 router.use("/campus", campusRoutes);
 
 module.exports = router;

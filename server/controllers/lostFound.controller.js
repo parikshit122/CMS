@@ -51,15 +51,9 @@ const tryUploadImage = async (file, folder) => {
     }
   }
 
-  // Safe inline base64 fallback for small preview images when Cloudinary isn't configured
-  if (file.size <= 1.5 * 1024 * 1024) {
-    const mime = file.mimetype || "image/jpeg";
-    return {
-      url: `data:${mime};base64,${file.buffer.toString("base64")}`,
-      publicId: "",
-    };
-  }
-
+  // No inline base64 storage: embedding uploaded bytes as data: URLs bloats
+  // the database and trusts the client-declared mimetype. Without Cloudinary
+  // the item/claim is simply created without an image.
   return { url: "", publicId: "" };
 };
 
