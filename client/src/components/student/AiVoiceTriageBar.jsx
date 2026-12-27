@@ -122,7 +122,7 @@ export default function AiVoiceTriageBar({
             const fd = new FormData();
             fd.append("audio", blob, "voice-complaint.webm");
             fd.append("language", language);
-            const res = await API.post("/ai/transcribe", fd);
+            const res = await API.post("/avishkar/transcribe", fd);
             if (res.data?.success && res.data.data?.transcript) {
               onVoiceTranscript(res.data.data.transcript, language);
               toast.success("Voice audio transcribed via Gemini.");
@@ -154,7 +154,7 @@ export default function AiVoiceTriageBar({
     setAnalyzing(true);
     setAiError("");
     try {
-      const res = await API.post("/ai/triage", {
+      const res = await API.post("/avishkar/triage", {
         title: form.title,
         description: form.description,
         location: form.location,

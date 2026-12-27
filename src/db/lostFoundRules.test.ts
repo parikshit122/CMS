@@ -11,6 +11,8 @@ import {
   buildLostFoundContactLinks,
   MAX_CLAIM_ATTEMPTS_PER_ITEM,
   FRAUD_STRIKE_BLOCK_THRESHOLD,
+  encryptSecret,
+  decryptSecret,
 } from "./lostFoundRules.ts";
 
 test("normalizes verification answers consistently", () => {
@@ -154,3 +156,21 @@ test("builds safe tel: and WhatsApp reminder links for local and international n
   assert.equal(buildLostFoundContactLinks("invalid-phone", "Reminder"), null);
 });
 
+
+test("encryptSecret/decryptSecret round-trips and never contains plaintext", () => {
+  const encrypted = encryptSecret("blue wallet with metro card");
+  assert.ok(encrypted.startsWith("enc:v1:"));
+  assert.equal(encrypted.includes("blue wallet"), false);
+  assert.equal(decryptSecret(encrypted), "blue wallet with metro card");
+  // Random IV: same plaintext encrypts differently each time.
+  assert.notEqual(encryptSecret("blue wallet with metro card"), encrypted);
+});
+
+test("decryptSecret passes legacy plaintext through and fails closed on tampering", () => {
+  assert.equal(decryptSecret("legacy-plain-answer"), "legacy-plain-answer");
+  assert.equal(decryptSecret(""), "");
+  assert.equal(decryptSecret(null), "");
+  const encrypted = encryptSecret("secret-answer");
+  const tampered = encrypted.slice(0, -2) + "AA";
+  assert.equal(decryptSecret(tampered), "");
+});

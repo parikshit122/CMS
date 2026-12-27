@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "./index.ts";
@@ -513,7 +514,12 @@ export const DEMO_ACCOUNTS = {
 } as const;
 
 export async function ensureDemoAccounts() {
-  const passwordHash = await bcrypt.hash("Avishkar@2026!", 10);
+  // Demo passwords are only a fallback for local seeding. Prefer an explicit
+  // DEMO_USER_PASSWORD; otherwise generate a random one — a hardcoded
+  // credential must never be the only thing protecting seeded accounts.
+  const demoPassword =
+    process.env.DEMO_USER_PASSWORD || crypto.randomBytes(24).toString("base64url");
+  const passwordHash = await bcrypt.hash(demoPassword, 10);
   const result: Record<"student" | "staff" | "admin", typeof users.$inferSelect> = {} as any;
 
   for (const key of ["student", "staff", "admin"] as const) {

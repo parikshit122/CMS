@@ -103,12 +103,10 @@ API.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = localStorage.getItem("refreshToken");
-        if (!refreshToken) throw new Error("No refresh token");
-
+        // Refresh token is read from the httpOnly cookie by the server.
         const response = await axios.post(
           `${API_BASE_URL}/auth/refresh-token`,
-          { refreshToken },
+          {},
           { withCredentials: true, timeout: 15000 },
         );
 

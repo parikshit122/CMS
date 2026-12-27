@@ -4,6 +4,7 @@ const express       = require("express");
 const cors          = require("cors");
 const helmet        = require("helmet");
 const compression   = require("compression");
+const cookieParser  = require("cookie-parser");
 const mongoSanitize = require("./middlewares/sanitize");
 const { generalLimiter } = require("./middlewares/rateLimiters");
 const {
@@ -16,13 +17,37 @@ const app = express();
 app.set("trust proxy", 1);
 
 // ── 1. Security Headers (iframe & SPA friendly) ───────────
+// Security headers. CSP + framing protection are enforced in production;
+// in non-production the framing directives are relaxed so the app can be
+// embedded in local/preview iframes. COOP stays "unsafe-none" so Firebase
+// social-login popups keep working (window.opener must survive).
+const isProduction = process.env.NODE_ENV === "production";
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
     crossOriginOpenerPolicy:   { policy: "unsafe-none"  },
     crossOriginEmbedderPolicy: false,
-    contentSecurityPolicy:     false,
-    frameguard:                false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc:  ["'self'"],
+        scriptSrc:   ["'self'"],
+        styleSrc:    ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc:     ["'self'", "data:", "https://fonts.gstatic.com"],
+        imgSrc:      ["'self'", "data:", "blob:", "https:"],
+        // Firebase Auth / Google API endpoints are called from the browser;
+        // WebSocket (Socket.IO) uses wss: on the same deployment.
+        connectSrc:  ["'self'", "https:", "wss:"],
+        frameSrc:    ["'self'", "https://*.firebaseapp.com", "https://accounts.google.com"],
+        workerSrc:   ["'self'", "blob:"],
+        objectSrc:   ["'none'"],
+        baseUri:     ["'self'"],
+        formAction:  ["'self'"],
+        // Helmet's default CSP adds frame-ancestors 'self'; override it
+        // explicitly so non-production previews stay embeddable.
+        frameAncestors: isProduction ? ["'self'"] : ["*"],
+      },
+    },
+    frameguard: isProduction ? { action: "sameorigin" } : false,
   })
 );
 
@@ -40,7 +65,10 @@ const configuredOrigins = parseConfiguredOrigins(process.env);
 app.use(
   cors((req, callback) => {
     const origin = req.header("Origin");
-    const requestHost = req.headers["x-forwarded-host"] || req.headers.host;
+    // Prefer the actual Host header; x-forwarded-host is client-spoofable
+    // on direct connections and must not be trusted over Host for the
+    // same-origin CORS check.
+    const requestHost = req.headers.host || req.headers["x-forwarded-host"];
 
     if (isOriginAllowed(origin, { requestHost, configuredOrigins })) {
       return callback(null, {
@@ -64,8 +92,9 @@ app.use(
 // ── 4. Body Parser ────────────────────────────────────────
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(cookieParser());
 
-// ── 5. MongoDB Injection Protection ──────────────────────
+// ── 5. Request hardening (operator-key stripping) ───────
 app.use(mongoSanitize);
 
 // ── 6. Rate Limiting ──────────────────────────────────────

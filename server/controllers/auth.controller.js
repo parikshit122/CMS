@@ -46,9 +46,27 @@ const {
   isEmailServiceReady,
 } = require("../../src/lib/auth-helpers.ts");
 
-// Track failed password-reset OTP attempts per user ID (max 5 before invalidating OTP)
+// Failed password-reset OTP attempts are tracked on the user row
+// (passwordResetOTPAttempts column) so the limit survives restarts and is
+// enforced consistently across server instances — max 5 before the OTP is
+// invalidated.
 const MAX_RESET_OTP_ATTEMPTS = 5;
-const passwordResetOTPAttempts = new Map();
+
+const REFRESH_COOKIE_NAME = "refreshToken";
+
+// The long-lived refresh token is also delivered as an httpOnly cookie so
+// browser clients never need to persist it in localStorage (where any XSS
+// could exfiltrate it). API clients may still use the token from the
+// response body.
+const setRefreshTokenCookie = (res, refreshToken) => {
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/api/auth",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+};
 
 const buildUserResponse = (user) => ({
   _id: user._id,
@@ -125,6 +143,7 @@ const register = async (req, res) => {
     if (!emailServiceReady) {
       const accessToken = generateAccessToken(createdUser._id);
       const refreshToken = generateRefreshToken(createdUser._id);
+      setRefreshTokenCookie(res, refreshToken);
 
       return res.status(201).json({
         success: true,
@@ -169,6 +188,7 @@ const register = async (req, res) => {
 
       const accessToken = generateAccessToken(verifiedUser._id);
       const refreshToken = generateRefreshToken(verifiedUser._id);
+      setRefreshTokenCookie(res, refreshToken);
 
       return res.status(201).json({
         success: true,
@@ -329,6 +349,7 @@ const login = async (req, res) => {
 
     const accessToken = generateAccessToken(freshUser._id);
     const refreshToken = generateRefreshToken(freshUser._id);
+    setRefreshTokenCookie(res, refreshToken);
 
     return res.json({
       success: true,
@@ -438,6 +459,7 @@ const socialLogin = async (req, res) => {
 
     const accessToken = generateAccessToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
+    setRefreshTokenCookie(res, refreshToken);
 
     return res.json({
       success: true,
@@ -468,11 +490,11 @@ const socialLogin = async (req, res) => {
 // ── Refresh Token ─────────────────────────────────────────
 const refreshTokenController = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = req.body?.refreshToken || req.cookies?.[REFRESH_COOKIE_NAME];
     if (!refreshToken || typeof refreshToken !== "string") {
       return res.status(401).json({ success: false, message: "No refresh token" });
     }
-    if (isTokenInvalidated(refreshToken)) {
+    if (await isTokenInvalidated(refreshToken)) {
       return res.status(401).json({ success: false, message: "Session has been logged out. Please login again." });
     }
     const decoded = jwt.verify(refreshToken, getJwtRefreshSecret());
@@ -502,6 +524,8 @@ const refreshTokenController = async (req, res) => {
     }
 
     const accessToken = generateAccessToken(user._id);
+    // Re-issue the cookie so body-only legacy sessions migrate to httpOnly.
+    setRefreshTokenCookie(res, refreshToken);
     res.json({ success: true, accessToken });
   } catch {
     res.status(401).json({
@@ -580,8 +604,8 @@ const forgotPassword = async (req, res) => {
       passwordResetOTPExpiry: expiry,
       passwordResetToken: null,
       passwordResetTokenExpiry: null,
+      passwordResetOTPAttempts: 0,
     });
-    passwordResetOTPAttempts.delete(user.id);
 
     const emailResult = await sendPasswordResetOTPEmail(
       user,
@@ -640,21 +664,21 @@ const verifyOTP = async (req, res) => {
     }
 
     if (new Date(user.passwordResetOTPExpiry) < new Date()) {
-      passwordResetOTPAttempts.delete(user.id);
       await updateUserById(user.id, {
         passwordResetOTP: null,
         passwordResetOTPExpiry: null,
+        passwordResetOTPAttempts: 0,
       });
       return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
     }
 
-    const currentAttempts = passwordResetOTPAttempts.get(user.id) || 0;
+    const currentAttempts = Number(user.passwordResetOTPAttempts || 0);
     if (currentAttempts >= MAX_RESET_OTP_ATTEMPTS) {
       await updateUserById(user.id, {
         passwordResetOTP: null,
         passwordResetOTPExpiry: null,
+        passwordResetOTPAttempts: 0,
       });
-      passwordResetOTPAttempts.delete(user.id);
       return res.status(429).json({
         success: false,
         message: "Too many incorrect OTP attempts. Please request a new OTP.",
@@ -668,21 +692,19 @@ const verifyOTP = async (req, res) => {
         await updateUserById(user.id, {
           passwordResetOTP: null,
           passwordResetOTPExpiry: null,
+          passwordResetOTPAttempts: 0,
         });
-        passwordResetOTPAttempts.delete(user.id);
         return res.status(429).json({
           success: false,
           message: "Too many incorrect OTP attempts. Please request a new OTP.",
         });
       }
-      passwordResetOTPAttempts.set(user.id, nextAttempts);
+      await updateUserById(user.id, { passwordResetOTPAttempts: nextAttempts });
       return res.status(400).json({
         success: false,
         message: `Incorrect OTP. ${MAX_RESET_OTP_ATTEMPTS - nextAttempts} attempt(s) remaining.`,
       });
     }
-
-    passwordResetOTPAttempts.delete(user.id);
 
     const rawToken = crypto.randomBytes(32).toString("hex");
     const hashedToken = await bcrypt.hash(rawToken, 10);
@@ -691,6 +713,7 @@ const verifyOTP = async (req, res) => {
     await updateUserById(user.id, {
       passwordResetOTP: null,
       passwordResetOTPExpiry: null,
+      passwordResetOTPAttempts: 0,
       passwordResetToken: hashedToken,
       passwordResetTokenExpiry: tokenExpiry,
     });
@@ -855,6 +878,7 @@ const verifyEmail = async (req, res) => {
 
     const accessToken = generateAccessToken(verifiedUser._id);
     const refreshToken = generateRefreshToken(verifiedUser._id);
+    setRefreshTokenCookie(res, refreshToken);
 
     return res.json({
       success: true,

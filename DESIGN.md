@@ -36,7 +36,7 @@
 
 ### 1. Sidebar Navigation
 - **Container:** Width 256px, Surface color, full height, right border (Border color).
-- **Logo Area:** 64px height, bottom border (Border color), contains App Logo and "ResolveCMS".
+- **Logo Area:** 64px height, bottom border (Border color), contains App Logo and "ComplaintSync".
 - **Nav Links:** 
   - Default: Text Secondary, Transparent background.
   - Hover: Background `#F3F4F6` (Gray 100), Text Primary.

@@ -22,6 +22,24 @@ const ALLOWED_CATEGORIES = [
 
 const ALLOWED_PRIORITIES = ["low", "medium", "high", "urgent"];
 
+// Model IDs are deployment-specific and change over time; keep them in env
+// (GEMINI_TRIAGE_MODEL / GEMINI_TRANSCRIBE_MODEL) instead of hardcoding.
+const getTriageModel = () => process.env.GEMINI_TRIAGE_MODEL || "gemini-4-hydrogen";
+const getTranscribeModel = () =>
+  process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-transcribe";
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`${label} timed out. Please try again or continue manually.`);
+      err.statusCode = 504;
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !apiKey.trim()) {
@@ -101,8 +119,8 @@ Return a strict JSON object with:
 
   let response;
   try {
-    response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
+    response = await withTimeout(ai.models.generateContent({
+      model: getTriageModel(),
       contents: prompt,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -144,7 +162,7 @@ Return a strict JSON object with:
           ],
         },
       },
-    });
+    }), 30000, "AI triage");
   } catch (apiErr) {
     throw formatGeminiError(apiErr);
   }
@@ -154,7 +172,14 @@ Return a strict JSON object with:
     throw new Error("AI triage returned an empty response.");
   }
 
-  const parsed = JSON.parse(rawText);
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    const err = new Error("AI triage returned an invalid response. Please try again or submit manually.");
+    err.statusCode = 502;
+    throw err;
+  }
 
   // Hydrate AI-matched duplicates against actual DB rows so IDs & counts are authoritative
   const byCode = new Map(openComplaints.map((c) => [c.complaintId, c]));
@@ -207,7 +232,7 @@ Return a strict JSON object with:
       ? parsed.detectedLanguage
       : language,
     duplicates: Array.from(mergedMap.values()).slice(0, 3),
-    model: "gemini-4-hydrogen",
+    model: getTriageModel(),
   };
 }
 
@@ -228,8 +253,8 @@ async function transcribeVoiceAudio({ buffer, mimeType = "audio/webm", language 
 
   let response;
   try {
-    response = await ai.models.generateContent({
-      model: "gemini-3.5-transcribe",
+    response = await withTimeout(ai.models.generateContent({
+      model: getTranscribeModel(),
       contents: [
         {
           inlineData: {
@@ -239,7 +264,7 @@ async function transcribeVoiceAudio({ buffer, mimeType = "audio/webm", language 
         },
         `Transcribe this campus complaint audio faithfully in ${langLabel}. Output only the spoken transcript text with no extra commentary.`,
       ],
-    });
+    }), 60000, "AI transcription");
   } catch (apiErr) {
     throw formatGeminiError(apiErr);
   }
@@ -252,7 +277,7 @@ async function transcribeVoiceAudio({ buffer, mimeType = "audio/webm", language 
   return {
     transcript,
     language,
-    model: "gemini-3.5-transcribe",
+    model: getTranscribeModel(),
   };
 }
 

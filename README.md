@@ -111,7 +111,7 @@ See `.env.example` for the server configuration template. Never commit real secr
 - **Image Uploads (Cloudinary — Optional)**:
   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - **Security & Runtime (Optional)**:
-  `JWT_SECRET`, `JWT_REFRESH_SECRET` *(fall back to secure in-memory random keys if unset)*, `BCRYPT_ROUNDS` *(default: `12`)*, `CORS_ORIGIN`, `FRONTEND_URL`
+  `JWT_SECRET`, `JWT_REFRESH_SECRET` *(required in production — the server fails fast if unset; ephemeral per-process fallback in development only)*, `BCRYPT_ROUNDS` *(default: `12`)*, `CORS_ORIGIN`, `FRONTEND_URL`
 
 ---
 

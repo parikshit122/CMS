@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { upload } = require("../middlewares/upload.middleware");
+const { upload, verifyImageContent } = require("../middlewares/upload.middleware");
 const {
   listItems,
   getItem,
@@ -14,13 +14,13 @@ const {
 
 // All routes here are already protected by auth + maintenance middlewares in server/routes/index.js
 router.get("/", listItems);
-router.post("/", upload.single("image"), createItem);
+router.post("/", upload.single("image"), verifyImageContent, createItem);
 router.get("/:id", getItem);
 router.delete("/:id", removeItem);
 
 // Anti-fraud claim appeals & review
 router.get("/:id/claims", getItemClaims);
-router.post("/:id/claims", upload.single("proofImage"), submitClaim);
+router.post("/:id/claims", upload.single("proofImage"), verifyImageContent, submitClaim);
 router.patch("/claims/:claimId/review", reviewClaim);
 
 // Two-factor physical pickup code confirmation

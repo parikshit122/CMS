@@ -57,13 +57,16 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const login = (userData, accessToken, refreshToken) => {
-    if (!userData || !accessToken || !refreshToken) {
+  // The refresh token is delivered by the server as an httpOnly cookie and
+  // is intentionally NOT stored in localStorage. (Callers may still pass it
+  // as a third argument for API compatibility; it is never persisted.)
+  const login = (userData, accessToken) => {
+    if (!userData || !accessToken) {
       if (isDev) console.error("Invalid login data");
       return;
     }
+    localStorage.removeItem("refreshToken"); // purge any legacy persisted token
     localStorage.setItem("accessToken",  accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
     localStorage.setItem("user",         JSON.stringify(userData));
     setUser(userData);
   };
@@ -77,13 +80,13 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     const accessToken = localStorage.getItem("accessToken");
-    const refreshToken = localStorage.getItem("refreshToken");
 
     if (accessToken) {
       try {
+        // Refresh token is invalidated server-side from the httpOnly cookie.
         await API.post(
           "/auth/logout",
-          { refreshToken },
+          {},
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
       } catch {
@@ -100,10 +103,8 @@ export const AuthProvider = ({ children }) => {
 
   const refreshAccessToken = async () => {
     try {
-      const refreshToken = localStorage.getItem("refreshToken");
-      if (!refreshToken) throw new Error("No refresh token");
-
-      const response = await API.post("/auth/refresh-token", { refreshToken });
+      // Refresh token travels in the httpOnly cookie (withCredentials).
+      const response = await API.post("/auth/refresh-token", {});
       localStorage.setItem("accessToken", response.data.accessToken);
       return response.data.accessToken;
     } catch {

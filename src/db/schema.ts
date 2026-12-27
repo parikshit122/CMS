@@ -61,6 +61,7 @@ export const users = pgTable(
     passwordResetOTPExpiry: timestamp("password_reset_otp_expiry"),
     passwordResetToken: text("password_reset_token"),
     passwordResetTokenExpiry: timestamp("password_reset_token_expiry"),
+    passwordResetOTPAttempts: integer("password_reset_otp_attempts").notNull().default(0),
 
     isEmailVerified: boolean("is_email_verified").notNull().default(false),
     emailVerificationOTP: text("email_verification_otp"),
@@ -322,6 +323,9 @@ export const lostFoundItems = pgTable(
     }),
     returnedAt: timestamp("returned_at"),
     handoverCodeHash: text("handover_code_hash"),
+    // Legacy column name: now stores the handover code AES-GCM-encrypted at
+    // rest (see encryptSecret in lostFoundRules.ts), decrypted server-side
+    // only for the verified approved claimant. Never store the raw code here.
     handoverCodePlain: text("handover_code_plain"),
     mapNodeId: integer("map_node_id"),
     isDemoRecord: boolean("is_demo_record").notNull().default(false),
@@ -642,5 +646,18 @@ export const academicCourses = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [index("academic_courses_department_idx").on(table.departmentId)]
+);
+
+// ── Revoked Tokens (DB-backed logout/blacklist) ───────────
+// Stores SHA-256 hashes of invalidated JWTs so logout is honored across
+// restarts and replicas (replaces the previous in-memory Map).
+export const revokedTokens = pgTable(
+  "revoked_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("revoked_tokens_expires_idx").on(table.expiresAt)]
 );
 

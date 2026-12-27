@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install root dependencies
+        run: npm install --ignore-scripts
+
+      - name: Install server dependencies
+        run: npm --prefix server install --ignore-scripts
+
+      - name: Install client dependencies
+        run: npm --prefix client install --ignore-scripts --legacy-peer-deps
+
+      - name: Syntax check (lint)
+        run: npm run lint
+
+      - name: Root unit tests (node:test via tsx)
+        run: ./node_modules/.bin/tsx --test src/lib/*.test.ts src/db/*.test.ts
+
+      - name: Server unit tests (node:test)
+        run: node --test server/__tests__/unit.security-and-logic.test.js
+
+      - name: Client tests (vitest)
+        run: npm --prefix client test -- --run

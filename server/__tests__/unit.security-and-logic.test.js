@@ -15,7 +15,7 @@ const { escapeHtml } = require("../services/email.service");
 const { validateEmail } = require("../utils/emailValidator");
 const { generateOTP, canResendOTP } = require("../utils/otpGenerator");
 
-describe("mongoSanitize middleware (Express 5 compatibility + password preservation)", () => {
+describe("request sanitize middleware (Express 5 compatibility + value preservation)", () => {
   it("sanitizes getter-only req.query in-place without throwing", () => {
     const queryStore = {
       status: " pending ",
@@ -25,6 +25,7 @@ describe("mongoSanitize middleware (Express 5 compatibility + password preservat
     const req = {
       body: {
         name: " <b>Alice</b> ",
+        description: "temperature above 40, x < y and a > b",
         password: "My<Pass>123!",
         newPassword: "New<Pass>456!",
         "$gt": 0,
@@ -45,19 +46,22 @@ describe("mongoSanitize middleware (Express 5 compatibility + password preservat
     });
 
     assert.equal(nextCalled, true);
-    assert.equal(req.query.status, "pending");
-    assert.equal("$where" in req.query, false);
-    assert.equal(req.query._where, "1==1");
-    assert.equal("user.role" in req.query, false);
-    assert.equal(req.query.user_role, "scriptadmin/script");
 
-    // Normal fields stripped/trimmed, password fields preserved verbatim
-    assert.equal(req.body.name, "bAlice/b");
+    // String values are preserved verbatim (no <> stripping / trimming);
+    // output encoding happens at render time. Operator-style keys are dropped.
+    assert.equal(req.query.status, " pending ");
+    assert.equal("$where" in req.query, false);
+    assert.equal("_where" in req.query, false);
+    assert.equal("user.role" in req.query, false);
+    assert.equal("user_role" in req.query, false);
+
+    assert.equal(req.body.name, " <b>Alice</b> ");
+    assert.equal(req.body.description, "temperature above 40, x < y and a > b");
     assert.equal(req.body.password, "My<Pass>123!");
     assert.equal(req.body.newPassword, "New<Pass>456!");
     assert.equal("$gt" in req.body, false);
-    assert.equal(req.body._gt, 0);
-    assert.equal(req.params.id, "123");
+    assert.equal("_gt" in req.body, false);
+    assert.equal(req.params.id, " 123 ");
   });
 });
 

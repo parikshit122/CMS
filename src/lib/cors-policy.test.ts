@@ -24,22 +24,40 @@ test("isOriginAllowed permits same-origin POST requests on any custom host", () 
   );
 });
 
-test("isOriginAllowed permits Cloud Run, Render, Vercel, and Firebase Hosting HTTPS origins", () => {
+test("isOriginAllowed does not trust shared hosting platforms by suffix", () => {
+  // Credentialed CORS must never blanket-trust *.vercel.app / *.onrender.com
+  // etc. — any tenant on those platforms would otherwise be trusted.
   assert.equal(
     isOriginAllowed("https://ais-pre-abc123.asia-east1.run.app"),
-    true
+    false
   );
   assert.equal(
     isOriginAllowed("https://complaintsync.onrender.com"),
-    true
+    false
   );
   assert.equal(
     isOriginAllowed("https://complaintsync.vercel.app"),
-    true
+    false
   );
   assert.equal(
     isOriginAllowed("https://strange-radar-1xhgq.web.app"),
+    false
+  );
+  // ...unless the exact origin is explicitly configured.
+  assert.equal(
+    isOriginAllowed("https://complaintsync.vercel.app", {
+      configuredOrigins: ["https://complaintsync.vercel.app"],
+    }),
     true
+  );
+});
+
+test("isOriginAllowed does not honor a wildcard configured origin", () => {
+  assert.equal(
+    isOriginAllowed("https://anything.example", {
+      configuredOrigins: ["*"],
+    }),
+    false
   );
 });
 
