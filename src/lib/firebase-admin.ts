@@ -8,9 +8,9 @@ import {
 } from "firebase-admin/app";
 import { getAuth, type Auth, type DecodedIdToken } from "firebase-admin/auth";
 
-const firebaseConfig = JSON.parse(
-  readFileSync(new URL("../../firebase-applet-config.json", import.meta.url), "utf8")
-) as { projectId?: string };
+// Firebase project IDs come from env (FIREBASE_PROJECT_ID /
+// FIREBASE_ALLOWED_PROJECT_IDS / VITE_FIREBASE_PROJECT_ID). A committed
+// firebase-applet-config.json previously leaked a Google API key.
 
 const PRODUCTION_FIREBASE_PROJECT_ID = "complaint-management-sys-657a3";
 export const RENDER_DEFAULT_SECRET_FILE_PATH = "/etc/secrets/firebase-service-account.json";
@@ -210,7 +210,7 @@ export function canUseMetadataCredentials(
 
 export function resolveAllowedFirebaseProjectIds(
   env: Record<string, string | undefined> = process.env,
-  fallbackProjectId: string | undefined = firebaseConfig.projectId,
+  fallbackProjectId: string | undefined = undefined,
   serviceAccountProjectId?: string
 ): string[] {
   const candidates = [
@@ -263,10 +263,10 @@ if (loadedServiceAccount) {
 
 const allowedProjectIds = resolveAllowedFirebaseProjectIds(
   process.env,
-  firebaseConfig.projectId,
+  undefined,
   loadedServiceAccount?.projectId
 );
-const primaryProjectId = allowedProjectIds[0] || firebaseConfig.projectId || "";
+const primaryProjectId = allowedProjectIds[0] || "";
 const authInstances = new Map<string, Auth>();
 
 function getOrCreateAuthForProject(projectId: string): Auth {
