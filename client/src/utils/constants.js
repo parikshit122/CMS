@@ -69,15 +69,30 @@ export const MAX_FILE_SIZE     = MAX_FILE_SIZE_MB * 1024 * 1024;
 const DEPRECATED_RENDER_HOST = "cms-yoaa.onrender.com";
 const ACTIVE_RENDER_ORIGIN = "https://cms-isij.onrender.com";
 
+// Replace the deprecated Render host by exact hostname match on the parsed
+// URL — never substring search, which matches attacker-controlled strings
+// like "evil.com/cms-yoaa.onrender.com" or "cms-yoaa.onrender.com.evil.com"
+// (CodeQL js/incomplete-url-substring-sanitization).
+function replaceDeprecatedRenderHost(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.toLowerCase() === DEPRECATED_RENDER_HOST) {
+      parsed.hostname = "cms-isij.onrender.com";
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return rawUrl;
+  }
+}
+
 export function resolveApiBaseUrl(
   rawEnvUrl = import.meta.env.VITE_API_URL,
   hostname = typeof window !== "undefined" ? window.location.hostname : "",
 ) {
-  let configured = String(rawEnvUrl || "").trim().replace(/\/+$/, "");
+  let configured = replaceDeprecatedRenderHost(
+    String(rawEnvUrl || "").trim().replace(/\/+$/, "")
+  );
   if (configured) {
-    if (configured.includes(DEPRECATED_RENDER_HOST)) {
-      configured = configured.replace(DEPRECATED_RENDER_HOST, "cms-isij.onrender.com");
-    }
     if (/^https?:\/\//i.test(configured) && !/\/api$/i.test(configured)) {
       return `${configured}/api`;
     }
@@ -96,12 +111,11 @@ export function resolveSocketBaseUrl(
   locationOrigin = typeof window !== "undefined" ? window.location.origin : "",
   hostname = typeof window !== "undefined" ? window.location.hostname : "",
 ) {
-  const configured = String(rawEnvUrl || "").trim().replace(/\/+$/, "");
+  const configured = replaceDeprecatedRenderHost(
+    String(rawEnvUrl || "").trim().replace(/\/+$/, "")
+  );
   if (configured) {
-    const normalized = configured.includes(DEPRECATED_RENDER_HOST)
-      ? configured.replace(DEPRECATED_RENDER_HOST, "cms-isij.onrender.com")
-      : configured;
-    return normalized.replace(/\/api$/i, "");
+    return configured.replace(/\/api$/i, "");
   }
 
   if (hostname && hostname.toLowerCase().endsWith(".vercel.app")) {
